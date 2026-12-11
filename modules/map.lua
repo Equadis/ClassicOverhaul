@@ -468,6 +468,7 @@ local M = OB.RegisterModule({
          other accounts for it exactly, and running again after the client is
          the answer whether or not that is the cause. ]==]
     events = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
+               "MINIMAP_UPDATE_ZOOM", "ZONE_CHANGED_INDOORS",
                "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE",
                "WORLD_MAP_UPDATE" },
 
@@ -5114,6 +5115,7 @@ function M:DetectIndoors()
     end
 
     self.probingIndoors = true
+    self.probeUntil = (GetTime and GetTime() or 0) + 0.25
     Minimap:SetZoom(probe)
     local insideNow = tonumber(OB.CVar("minimapInsideZoom"))
     local outsideNow = tonumber(OB.CVar("minimapZoom"))
@@ -5580,9 +5582,16 @@ function M:MinimapMarker(index)
     if self.minimapMarkers[index] then return self.minimapMarkers[index] end
     if not Minimap or not Minimap.CreateTexture then return nil end
 
-    --[[ On the minimap itself and above its own blips, which are drawn by the
-         engine into the frame rather than into a child of it. ]]--
-    local icon = Minimap:CreateTexture(nil, "OVERLAY")
+    --[[ On a frame of their own above the quest pins. Those are child frames,
+         and a texture on the minimap itself is drawn beneath every one of them,
+         which hid a party member standing by a quest giver. ]]--
+    if not self.markerLayer then
+        self.markerLayer = CreateFrame("Frame", nil, Minimap)
+        self.markerLayer:SetAllPoints(Minimap)
+        self.markerLayer:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 20)
+    end
+
+    local icon = self.markerLayer:CreateTexture(nil, "OVERLAY")
     icon:Hide()
 
     self.minimapMarkers[index] = icon
@@ -5747,32 +5756,48 @@ function M:ThinMinimapPins()
     if spacing < 1 then spacing = 1 end
 
     local pins = self:ForeignMinimapPins()
-    local taken, dim = {}, {}
+    local keptX, keptY, dim = {}, {}, {}
+    local kept = 0
 
-    for i = 1, table.getn(pins) do
-        local pin = pins[i]
-        local x, y = pin:GetCenter()
+    --[==[ **Measured between pins, never against the screen.**
 
-        if x and y then
-            --[[ One cell of a grid the size of a pin. Whoever lands in a cell
-                 first keeps it; the rest of that cell fades. Which one wins
-                 does not matter -- they are all saying the same thing -- but it
-                 has to be stable between passes or the survivor would flicker
-                 between them, so the order `GetChildren` gives is used as it
-                 comes rather than sorted by anything that moves. ]]--
-            local key = math.floor(x / spacing) .. ":" .. math.floor(y / spacing)
+         This was a grid fixed to the screen. Every pin slides as you walk, so a
+         pair of them crossed cell lines continually and one of the two blinked.
+         The distance between two pins does not change as you walk.
 
-            if taken[key] then
-                dim[pin] = true
-            else
-                taken[key] = true
+         Visible pins are judged first, so the survivor stays the survivor, and
+         a faded one has to get slightly further away than it had to come. ]==]
+    for pass = 1, 2 do
+        for i = 1, table.getn(pins) do
+            local pin = pins[i]
+            local faded = self.thinnedPins[pin] and true or false
+
+            if faded == (pass == 2) then
+                local x, y = pin:GetCenter()
+
+                if x and y then
+                    local reach = faded and (spacing + 2) or spacing
+                    local crowded = false
+
+                    for k = 1, kept do
+                        local dx, dy = x - keptX[k], y - keptY[k]
+                        if (dx * dx) + (dy * dy) < reach * reach then
+                            crowded = true
+                            break
+                        end
+                    end
+
+                    if crowded then
+                        dim[pin] = true
+                    else
+                        kept = kept + 1
+                        keptX[kept], keptY[kept] = x, y
+                    end
+                end
             end
         end
     end
 
-    --[[ Anything that was faded and is no longer crowded comes back before
-         anything new is faded, so a pin never spends a pass invisible because
-         its neighbour moved away. ]]--
     for pin in pairs(self.thinnedPins) do
         if not dim[pin] then
             if pin.SetAlpha then pin:SetAlpha(1) end
@@ -5783,15 +5808,10 @@ function M:ThinMinimapPins()
 
     local faded = 0
     for pin in pairs(dim) do
-        if not self.thinnedPins[pin] then
-            pin:SetAlpha(0)
-
-            --[[ Guarded: `EnableMouse` is not on every frame type, and a pin
-                 that cannot answer the mouse anyway does not need telling. ]]--
-            if pin.EnableMouse then pin:EnableMouse(false) end
-
-            self.thinnedPins[pin] = true
-        end
+        --[[ Again every pass: the owner resets alpha when it reuses a pin. ]]--
+        pin:SetAlpha(0)
+        if pin.EnableMouse then pin:EnableMouse(false) end
+        self.thinnedPins[pin] = true
         faded = faded + 1
     end
 
@@ -6012,6 +6032,16 @@ function M:Apply()
 end
 
 function M:OnEvent()
+    --[[ Walking indoors can change nothing the cache is keyed on, when both
+         zoom settings hold the same number. The client still says so here. ]]--
+    if event == "MINIMAP_UPDATE_ZOOM" or event == "ZONE_CHANGED_INDOORS" then
+        local now = GetTime and GetTime() or 0
+        if not self.probeUntil or now >= self.probeUntil then
+            self.indoorsKey, self.indoorsIs = nil, nil
+        end
+        return
+    end
+
     --[[ Indoors is measured, and the measurement is kept against the zoom it
          was taken at. A zone change is the one thing that can make it wrong
          without the zoom moving -- two zones whose inside and outside zooms
@@ -6233,3 +6263,26 @@ function M:OnStyle()
 end
 
 function M:OnDraw() end
+
+--[==[ **EqMaps takes the minimap over when it is installed.**
+
+     It carries a copy of everything below, and two of them dressing one minimap
+     fight each other. Here they all stand down; without it nothing changes. ]==]
+function OB.MinimapElsewhere()
+    local eqmaps = getglobal("OpenMapOcto")
+    return eqmaps and eqmaps.Mini and eqmaps.Mini.Owns() and true or false
+end
+
+for _, name in ipairs({ "ApplyMinimapHeader", "StyleMinimapShape", "StyleMinimapSize",
+        "StyleMinimapBox", "StyleMinimapFurniturePositions", "StyleMinimapWheel",
+        "StyleMinimapParts", "CollectMinimapButtons", "PlaceMinimap", "SetMinimapMovable",
+        "ApplyHeaderMouse", "RefreshMinimapMarkers", "ThinMinimapPins",
+        "RefreshMinimapHeader", "RefreshHeaderGlyphs", "CollectLateArrivals",
+        "ReclaimMinimapButtons", "RestoreMinimapPins", "ReleaseMinimapButtons",
+        "StyleMinimapBlips", "RestoreMinimapShape", "RestoreMinimapFurniture" }) do
+    local own = M[name]
+    M[name] = function(self, a, b)
+        if OB.MinimapElsewhere() then return end
+        return own(self, a, b)
+    end
+end
