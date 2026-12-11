@@ -2533,7 +2533,7 @@ OB.featureTabs = {
          simply appear at the end of Chat's. ]==]
     { "chat", "roster", label = "Chat" },
 
-    "map", "waypoints",
+    "map",
     "auction", "itemdatabase",
     "qol",
 }

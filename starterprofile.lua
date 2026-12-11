@@ -286,10 +286,6 @@ OB.starterProfile = {
             },
             ["syncFrames"] = true,
         },
-        ["waypoints"] = {
-            ["arrowX"] = 1.97521735601822,
-            ["arrowY"] = 242.057653170149,
-        },
     },
     ["slots"] = {
         ["distance"] = {

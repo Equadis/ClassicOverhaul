@@ -1,6 +1,6 @@
 ## Interface: 11200
 ## Title: Equadis' Classic Overhaul
-## Version: 0.99.359
+## Version: 0.99.360
 ## X-AtlasCFM-Version: 1.70
 ## Author: Equadis
 ## Notes: All-in-one interface package with bundled Atlas-CFM, AtlasLoot, and embedded pfQuest/Turtle loot data.
@@ -141,7 +141,6 @@ modules\tooltip.lua
 # registers no settings and owns one window, like the item browser above.
 modules\addonlist.lua
 modules\map.lua
-modules\waypoints.lua
 
 # interface
 options.lua

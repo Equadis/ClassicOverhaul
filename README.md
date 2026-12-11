@@ -5,7 +5,7 @@
 <https://github.com/eqomdx/EquadisClassicOverhaul>
 
 Unit frames, nameplates, raid and party frames, action bars, buff frames, bags,
-a damage meter, a threat meter, a class HUD, tooltips, map and waypoints, a
+a damage meter, a threat meter, a class HUD, tooltips, the map, a
 mailbox and a chat overhaul — one settings panel, one profile system, one look.
 
 ## Installation
@@ -36,7 +36,7 @@ are provided, but a backup is cheaper than a migration.
 to lock. Notices — a setting that needs a reload, for instance — appear in the
 same banner.
 
-Other windows have their own commands: `/bags`, `/way` (waypoints), `/db` (item
+Other windows have their own commands: `/bags`, `/db` (item
 database), `/chatscan` (ChatScan: `/chatscan`, `/chatscan 50-60`, `/chatscan
 stop`), `/tt` (tell target), `/us` (UnitScan), `/addons`, `/autoneed`,
 `/autogreed`.
@@ -57,7 +57,7 @@ page. All ship on.
 | Damage Meter · Threat Meter | The threat meter reads Turtle's own server threat packet |
 | Omni Bars (HUD) | Health, resource, swing, combo points, druid mana, distance to target |
 | Tooltip | Positioning, item values, drop sources, health bar |
-| Map · Waypoints | Coordinates, square minimap, pins, arrow |
+| Map | Coordinates, square minimap (waypoints and `/way` are in EqMaps) |
 | Chat | Timestamps, URLs, history, channel colours |
 | Character Panel | Stats pane with hit/crit from gear, sets and talents; coloured item borders |
 | Mail | The bundled TurtleMail: rapid open, multi-send, autocomplete, log |

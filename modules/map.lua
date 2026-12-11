@@ -5215,6 +5215,76 @@ end
      needs its own run of that command, not an argument. ]==]
 local STOCK_MINIMAP = 140
 
+--[[ **The player's facing, which 1.12 exposes nowhere.**
+
+     There is no `GetPlayerFacing` on this client. The only thing that knows is
+     the minimap's own rotating model -- the ninth child of `Minimap`, which has
+     no name and answers `GetFacing()` in radians.
+
+     Found once and kept. TomTom-TWOW rebuilds `{Minimap:GetChildren()}` on
+     every refresh, which is a table of frames allocated sixty times a second,
+     and the addon `TomTomPerfFix` exists for no other reason than to cache it.
+     Dropped and re-found if it ever stops answering, because a client patch
+     that reorders those children should cost one lookup rather than the
+     feature. ]]--
+--[==[ **The ninth child first, which is the one TomTom names.**
+
+     This searched for the first child that answered `GetFacing` at all, on the
+     reasoning that only the rotating model has that method. That is true of a
+     stock minimap and this addon does not leave it stock: it parents its own
+     coordinate readout, its header buttons and the addon drawer onto `Minimap`,
+     and anything with a model in it would be found before the one that matters.
+
+     TomTom-TWOW takes `({Minimap:GetChildren()})[9]` and nothing else, and it
+     has been right on this client for years. So that is tried first and the
+     search is kept underneath it, for a build that has reordered them.
+
+     **A facing that never changes is not this function's fault.** With the
+     client set to rotate the minimap, the map turns and the model does not, so
+     `GetFacing` is a constant and no addon can do better -- TomTom included.
+     ]==]
+local FACING_CHILD = 9
+
+local function facingOf(child)
+    if not child or not child.GetFacing then return nil end
+
+    local ok, facing = pcall(child.GetFacing, child)
+    if not ok or type(facing) ~= "number" then return nil end
+
+    return facing
+end
+
+function M:Facing()
+    if self.facingFrame then
+        local facing = facingOf(self.facingFrame)
+        if facing then return facing end
+        self.facingFrame = nil
+    end
+
+    if not Minimap or not Minimap.GetChildren then return nil end
+
+    local children = { Minimap:GetChildren() }
+
+    --[[ The named one, then anything that answers. ]]--
+    local named = children[FACING_CHILD]
+
+    if facingOf(named) then
+        self.facingFrame = named
+        return facingOf(named)
+    end
+
+    for i = 1, table.getn(children) do
+        local child = children[i]
+
+        if facingOf(child) then
+            self.facingFrame = child
+            return facingOf(child)
+        end
+    end
+
+    return nil
+end
+
 function M:MinimapScale()
     if not Minimap or not Minimap.GetZoom or not Minimap.GetWidth then
         return nil
@@ -5780,8 +5850,7 @@ function M:RefreshMinimapMarkers()
 
     local facing
     if rotate then
-        local waypoints = OB.modules and OB.modules.waypoints
-        if waypoints and waypoints.Facing then facing = waypoints:Facing() end
+        facing = self:Facing()
     end
 
     local drawn = 0

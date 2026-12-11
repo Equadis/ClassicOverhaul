@@ -201,7 +201,6 @@ local MODULE_BLURBS = {
     chat = "Chat window behaviour: sizing, fading and copying text out.",
     damage = "A damage meter.",
     threat = "A threat meter.",
-    waypoints = "An arrow that points at a place you picked on the map.",
     itemdatabase = "Remembers where items came from and what they sell for.",
     auction = "Auction house scanning and price memory.",
     roster = "Learns players' levels and classes so chat and nameplates can "
@@ -2046,69 +2045,6 @@ MODULE_EXAMPLES.map = function(pane, variant, label)
          function that wanted a string. ]]--
     exCaption(pane, label or "A minimap with the group on it, and a map you "
             .. "can walk with")
-end
-
---[==[ **The arrow you follow, and the pin you set.**
-
-     Two ends of one feature: ctrl-clicking the map drops a pin, and the arrow
-     at the top of the screen points at it from wherever you are. Neither picture
-     is the feature on its own. ]==]
-MODULE_VARIANTS.waypoints = {
-    "An arrow that keeps pointing, with the yards left",
-    "Set one by ctrl-clicking the map",
-}
-
-MODULE_EXAMPLES.waypoints = function(pane, variant, label)
-    if variant == 2 then
-        local map = exPanel(pane, 300, 170)
-        map:SetPoint("CENTER", pane, "CENTER", 0, 20)
-
-        local zone = exText(map, "GameFontNormalSmall", "Un'Goro Crater")
-        zone:SetPoint("TOP", map, "TOP", 0, -8)
-
-        --[[ The pin where it was dropped, which is the half the map was missing
-             entirely: a coordinate meant something and the one screen where it
-             does showed nothing at all. ]]--
-        local pin = map:CreateTexture(nil, "OVERLAY")
-        pin:SetTexture("Interface\\WorldMap\\WorldMapPartyIcon")
-        pin:SetWidth(18)
-        pin:SetHeight(18)
-        pin:SetPoint("CENTER", map, "CENTER", 46, 18)
-        pin:SetVertexColor(1, 0.82, 0)
-
-        local at = exText(map, "GameFontHighlightSmall", "Golakka Hot Springs")
-        at:SetPoint("TOP", pin, "BOTTOM", 0, -2)
-
-        local you = map:CreateTexture(nil, "OVERLAY")
-        you:SetWidth(12)
-        you:SetHeight(12)
-        you:SetPoint("CENTER", map, "CENTER", -40, -30)
-        you:SetTexture(1, 1, 1)
-
-        local note = exText(pane, "GameFontDisableSmall",
-                "Ctrl-click anywhere on the map, or /way 42 61")
-        note:SetPoint("TOP", map, "BOTTOM", 0, -8)
-
-        exCaption(pane, label or "A pin on the map, and a list you can go back to")
-        return
-    end
-
-    local arrow = pane:CreateTexture(nil, "ARTWORK")
-    arrow:SetWidth(72)
-    arrow:SetHeight(72)
-    arrow:SetPoint("CENTER", pane, "CENTER", 0, 46)
-    arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
-    arrow.exOwnLook = true
-
-    local dist = exText(pane, "GameFontNormalLarge", "142 yards")
-    dist:SetPoint("TOP", arrow, "BOTTOM", 0, -8)
-    dist:SetTextColor(1, 0.82, 0)
-
-    local where = exText(pane, "GameFontHighlightSmall",
-            "Jangolode Mine, Westfall")
-    where:SetPoint("TOP", dist, "BOTTOM", 0, -4)
-
-    exCaption(pane, label or "Click the map, follow the arrow")
 end
 
 --[==[ **A search, and the memory behind it.**
